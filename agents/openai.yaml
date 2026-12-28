@@ -1,0 +1,4 @@
+interface:
+  display_name: "年色 · Year in Hues"
+  short_description: "从本地相册挑选照片，按冷暖渐变排成可校平、可换片的年度九宫格"
+  default_prompt: "用 $year-in-hues 把我选的年度照片做成色彩渐变九宫格，检查重复场景与裁切，导出九张高清图片。"

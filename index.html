@@ -1,0 +1,841 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+  />
+  <title>年色 · Year in Hues</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #111213;
+      color: #f8f6f0;
+      font:
+        15px/1.6 system-ui,
+        sans-serif;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(300px, 340px) minmax(0, 1fr);
+      gap: 4vw;
+      max-width: 1440px;
+      margin: auto;
+      padding: 4vw;
+    }
+    h1 {
+      font:
+        500 48px/1.2 Georgia,
+        serif;
+      margin: 18px 0 6px;
+    }
+    small,
+    .note,
+    footer {
+      color: #bbbcbf;
+      font-size: 13px;
+    }
+    b {
+      letter-spacing: 0.18em;
+      font: italic 23px Georgia;
+    }
+    hr {
+      height: 5px;
+      border: 0;
+      background: linear-gradient(
+        90deg,
+        #7698f7,
+        #58cbc3,
+        #b7cb6f,
+        #ffbf6b,
+        #ea6155
+      );
+      margin: 0;
+    }
+    button,
+    select,
+    .upload,
+    input[type="number"] {
+      border: 1px solid #44464a;
+      border-radius: 9px;
+      background: #222427;
+      color: inherit;
+      font: inherit;
+      padding: 9px 12px;
+      cursor: pointer;
+    }
+    button:hover,
+    select:hover,
+    .upload:hover {
+      border-color: #eedebc;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin: 12px 0;
+    }
+    .row > * {
+      flex: auto;
+    }
+    .upload,
+    .primary {
+      background: #fae9c8;
+      color: #211f1b;
+      text-align: center;
+      font-weight: 600;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #fae9c8;
+    }
+    input[type="number"] {
+      width: 7em;
+    }
+    label {
+      display: block;
+      margin-top: 10px;
+    }
+    output {
+      float: right;
+      font-variant-numeric: tabular-nums;
+    }
+    #grid {
+      width: 100%;
+      height: auto;
+      display: block;
+      cursor: crosshair;
+      background: #080808;
+    }
+    section {
+      max-width: min(100%, 86vh);
+      margin: auto;
+      min-width: 0;
+      width: 100%;
+    }
+    footer {
+      display: flex;
+      justify-content: space-between;
+      padding-top: 8px;
+    }
+    #status {
+      min-height: 48px;
+      color: #f6d9a7;
+    }
+    #editor {
+      border-top: 1px solid #393939;
+      margin-top: 16px;
+      padding-top: 12px;
+    }
+    #name {
+      overflow-wrap: anywhere;
+    }
+    #tray {
+      display: flex;
+      gap: 6px;
+      overflow: auto;
+      max-height: 105px;
+    }
+    #tray img {
+      height: 70px;
+      cursor: pointer;
+    }
+    #tray button {
+      padding: 2px;
+    }
+    summary {
+      cursor: pointer;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    body.busy main {
+      pointer-events: none;
+      opacity: 0.7;
+    }
+    @media (max-width: 850px) {
+      main {
+        display: flex;
+        flex-direction: column;
+        padding: 18px;
+        gap: 15px;
+      }
+      aside {
+        display: contents;
+      }
+      header {
+        order: 0;
+      }
+      section {
+        order: 1;
+      }
+      #settings {
+        order: 2;
+      }
+      h1 {
+        font-size: 34px;
+      }
+      #status {
+        min-height: 0;
+      }
+    }
+  </style>
+  <main>
+    <aside>
+      <header>
+        <hr />
+        <h1>年色 <b>Year in Hues</b></h1>
+        <small>把这一年，按颜色重新排列。</small>
+        <div class="row">
+          <button class="upload" id="pick">选择照片</button
+          ><button id="demo">试用示例</button>
+        </div>
+        <input id="files" type="file" accept="image/*" multiple hidden />
+        <div id="status" role="status">
+          示例为程序绘制的风景。照片只在本机处理。
+        </div>
+      </header>
+      <div id="settings">
+        <div class="row">
+          <select id="count" aria-label="张数">
+            <option value="0">自动选张数</option>
+            <option value="108">108 张 · 每格 12 张</option>
+            <option value="81">81 张 · 每格 9 张</option>
+            <option value="36">36 张 · 每格 4 张</option>
+            <option value="9">9 张 · 每格 1 张</option></select
+          ><button id="sort">重新选片</button>
+        </div>
+        <label
+          >渐变调色 <output id="strength"></output
+          ><input id="tone" type="range" min="0" max="100" value="40"
+        /></label>
+        <div class="row">
+          <select id="size" aria-label="边长">
+            <option value="1800">1800 px</option>
+            <option value="3600" selected>3600 px</option>
+            <option value="900">900 px</option></select
+          ><select id="format" aria-label="格式">
+            <option>JPG</option>
+            <option>PNG</option>
+          </select>
+        </div>
+        <div class="row">
+          <button id="save" class="primary">打包九张 ZIP</button
+          ><button id="overview">保存总览</button>
+        </div>
+        <div id="editor" hidden>
+          <strong id="name"></strong>
+          <canvas
+            id="detail"
+            width="480"
+            height="356"
+            style="width: 100%; display: block; margin: 8px 0"
+            aria-label="裁切细节"
+          ></canvas>
+          <div class="row">
+            <button id="pin">锁定</button><button id="swap">交换位置</button
+            ><button id="reset">复位裁切</button>
+          </div>
+          <label>水平位置<input type="range" min="0" max="100" id="x" /></label>
+          <label>垂直位置<input type="range" min="0" max="100" id="y" /></label>
+          <label
+            >校平 <output id="angle"></output
+            ><input type="range" min="-10" max="10" step=".1" id="rotate"
+          /></label>
+          <details>
+            <summary id="spares">从候选照片中替换</summary>
+            <div id="tray"></div>
+          </details>
+        </div>
+        <p class="note">
+          点击小图调位置、校平或换片。锁定可保留位置，改变张数会解除锁定。选择新一批会替换当前内容。关闭前请保存，页面不保留照片。
+        </p>
+      </div>
+    </aside>
+    <section>
+      <canvas
+        id="grid"
+        width="1620"
+        height="1620"
+        aria-label="九张大图的发布预览"
+      ></canvas>
+      <footer>
+        <span>01 — 09　从左到右，逐行发布</span><span id="mode">DEMO</span>
+      </footer>
+    </section>
+  </main>
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id);
+    const layouts = { 108: [3, 4], 81: [3, 3], 36: [2, 2], 9: [1, 1] };
+    const targets = [229, 208, 181, 163, 117, 64, 42, 24, 1];
+    const tints = [
+      [-6, -1, 14],
+      [-7, 1, 11],
+      [-12, 7, 7],
+      [-7, 6, 4],
+      [-4, 8, -5],
+      [10, 5, -10],
+      [10, 3, -9],
+      [13, 1, -9],
+      [14, -5, -5],
+    ];
+    let pool = [],
+      slots = [],
+      selected = -1,
+      swapping = false,
+      busy = false,
+      example = true;
+    function canvas(w, h = w) {
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      return c;
+    }
+    function tell(s) {
+      $("status").textContent = s;
+    }
+    function geometry(n, size) {
+      const [cols, rows] = layouts[n],
+        gap = Math.round(size * 0.009);
+      const w = Math.floor((size - (cols + 1) * gap) / cols),
+        h = Math.floor((size - (rows + 1) * gap) / rows);
+      return Array.from({ length: n / 9 }, (_, i) => [
+        Math.floor((size - cols * w - (cols - 1) * gap) / 2) +
+          (i % cols) * (w + gap),
+        Math.floor((size - rows * h - (rows - 1) * gap) / 2) +
+          Math.floor(i / cols) * (h + gap),
+        w,
+        h,
+      ]);
+    }
+    // Rotation uses the bounding box of the inverse-rotated destination to avoid empty corners.
+    function draw(ctx, img, p, [x, y, w, h]) {
+      const a = (p.rotate * Math.PI) / 180,
+        cos = Math.cos(a),
+        sin = Math.abs(Math.sin(a));
+      const bw = w * cos + h * sin,
+        bh = h * cos + w * sin,
+        k = Math.max((bw + 1) / img.width, (bh + 1) / img.height);
+      const W = k * img.width,
+        H = k * img.height;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      ctx.translate(x + w / 2, y + h / 2);
+      ctx.rotate(a);
+      ctx.drawImage(
+        img,
+        -bw / 2 - ((W - bw) * p.x) / 100,
+        -bh / 2 - ((H - bh) * p.y) / 100,
+        W,
+        H,
+      );
+      ctx.restore();
+    }
+    function grade(ctx, rect, page) {
+      const s = +$("tone").value / 50;
+      if (!s) return;
+      const data = ctx.getImageData(...rect),
+        d = data.data,
+        t = tints[page];
+      for (let i = 0; i < d.length; i += 4) {
+        const l = 0.213 * d[i] + 0.715 * d[i + 1] + 0.072 * d[i + 2],
+          m = (l * (255 - l)) / 16256;
+        const chroma =
+          Math.max(d[i], d[i + 1], d[i + 2]) -
+          Math.min(d[i], d[i + 1], d[i + 2]);
+        const weight = s * m * (1 - chroma / 340);
+        for (let b = 0; b < 3; b++)
+          d[i + b] += weight * (t[b] + 0.045 * (d[i + b] - l));
+      }
+      ctx.putImageData(data, rect[0], rect[1]);
+    }
+    function analyze(img, file, key) {
+      const thumb = canvas(330, 250),
+        ctx = thumb.getContext("2d");
+      const p = { file, key, x: 50, y: 50, rotate: 0, locked: false };
+      thumb.width = Math.max(
+        1,
+        Math.round((img.width * 360) / Math.max(img.width, img.height)),
+      );
+      thumb.height = Math.max(
+        1,
+        Math.round((img.height * 360) / Math.max(img.width, img.height)),
+      );
+      ctx.drawImage(img, 0, 0, thumb.width, thumb.height);
+      const c = canvas(24, 24),
+        dc = c.getContext("2d");
+      dc.drawImage(thumb, 0, 0, 24, 24);
+      const d = dc.getImageData(0, 0, 24, 24).data;
+      let X = 0,
+        Y = 0,
+        L = 0,
+        sharp = 0,
+        detail = 0,
+        dx = 0,
+        dy = 0;
+      const sig = [],
+        gray = [];
+      for (let j = 0; j < 576; j++) {
+        const r = d[4 * j],
+          g = d[4 * j + 1],
+          b = d[4 * j + 2],
+          l = (r + 2 * g + b) / 4;
+        X += 2 * r - g - b;
+        Y += 1.732 * (g - b);
+        L += l;
+        gray.push(l);
+        if (j % 24 && j >= 24) {
+          const e = Math.min(
+            80,
+            Math.abs(l - gray[j - 1]) + Math.abs(l - gray[j - 24]),
+          );
+          sharp += e;
+          detail += e;
+          dx += e * (j % 24);
+          dy += e * Math.floor(j / 24);
+        }
+        if (j % 3 === 1 && Math.floor(j / 24) % 3 === 1) sig.push(r, g, b);
+      }
+      if (detail) {
+        p.x = Math.round(50 + 55 * (dx / detail / 23 - 0.5));
+        p.y = Math.round(50 + 55 * (dy / detail / 23 - 0.5));
+      }
+      const name = file?.name || "";
+      const penalty = /screenshot|截屏|截图|screen shot/i.test(name) ? 1 : 0;
+      const score =
+        Math.min(sharp / 19000, 1) * 0.4 +
+        Math.min(Math.min(img.width, img.height) / 1000, 1) * 0.25 -
+        Math.abs(L / 576 - 124) / 420 -
+        penalty;
+      return Object.assign(p, {
+        thumb,
+        sig,
+        hue: ((Math.atan2(Y, X) * 180) / Math.PI + 360) % 360,
+        sat: Math.min(1, Math.hypot(X, Y) / 52000),
+        light: L / 576,
+        score,
+      });
+    }
+    function distance(a, b) {
+      let v = 0;
+      for (let i = 0; i < a.sig.length; i++) v += Math.abs(a.sig[i] - b.sig[i]);
+      return v / a.sig.length;
+    }
+    function cost(p, j) {
+      let h = Math.abs(p.hue - targets[j]);
+      h = Math.min(h, 360 - h);
+      return (
+        (h / 70) * (0.35 + 0.65 * p.sat) +
+        (1 - p.sat) * (j === 3 ? 0.04 : 0.55) +
+        Math.abs(p.light - [76, 150, 127, 145, 112, 152, 94, 115, 98][j]) /
+          220 -
+        p.score
+      );
+    }
+    function arrange() {
+      const n =
+        +$("count").value || [108, 81, 36, 9].find((v) => pool.length >= v);
+      if (!n || n > pool.length)
+        throw Error("照片不足，请选择至少 9 张可读取的图片，或降低张数。");
+      const next = Array(n).fill(null);
+      if (n === slots.length)
+        slots.forEach((p, i) => {
+          if (p.locked) next[i] = p;
+        });
+      else pool.forEach((p) => (p.locked = false));
+      let candidates = pool
+        .filter((p) => !next.includes(p))
+        .map((p) => ({ p, near: 100, c: targets.map((_, j) => cost(p, j)) }));
+      const update = (p) => {
+        for (const a of candidates) a.near = Math.min(a.near, distance(a.p, p));
+      };
+      next.filter(Boolean).forEach(update);
+      const per = n / 9;
+      for (let k = 0; k < per; k++)
+        for (const j of [0, 8, 2, 6, 4, 1, 7, 5, 3]) {
+          const index = j * per + k;
+          if (next[index]) continue;
+          let best = Infinity,
+            idx = 0;
+          candidates.forEach(({ p, near, c }, i) => {
+            const score =
+              c[j] + (near < 9 ? 100 : Math.max(0, 32 - near) * 0.06);
+            if (score < best) {
+              idx = i;
+              best = score;
+            }
+          });
+          next[index] = candidates.splice(idx, 1)[0].p;
+          update(next[index]);
+        }
+      // Pairwise exchanges remove order bias while respecting pins.
+      for (let pass = 0; pass < 3; pass++)
+        for (let a = 0; a < n; a++)
+          for (let b = a + 1; b < n; b++) {
+            const i = Math.floor(a / per),
+              j = Math.floor(b / per),
+              p = next[a],
+              q = next[b];
+            if (i === j || p.locked || q.locked) continue;
+            if (cost(p, i) + cost(q, j) > cost(q, i) + cost(p, j) + 0.001)
+              [next[a], next[b]] = [q, p];
+          }
+      slots = next;
+      select(-1);
+    }
+    function preview(mark = true) {
+      const c = $("grid"),
+        ctx = c.getContext("2d"),
+        s = c.width / 3;
+      ctx.fillStyle = "#0b0b0c";
+      ctx.fillRect(0, 0, c.width, c.height);
+      if (!slots.length) return;
+      const boxes = geometry(slots.length, s);
+      slots.forEach((p, i) => {
+        const j = Math.floor(i / boxes.length),
+          r = boxes[i % boxes.length].slice();
+        r[0] += (j % 3) * s;
+        r[1] += Math.floor(j / 3) * s;
+        draw(ctx, p.thumb, p, r);
+        grade(ctx, r, j);
+        if (mark && (p.locked || i === selected)) {
+          ctx.strokeStyle = i === selected ? "#ffdd89" : "#ffffff";
+          ctx.lineWidth = 5;
+          ctx.strokeRect(...r);
+        }
+      });
+      if (mark && selected >= 0) {
+        const q = $("detail");
+        q.height = Math.round((q.width * boxes[0][3]) / boxes[0][2]);
+        const qc = q.getContext("2d"),
+          r = [0, 0, q.width, q.height];
+        draw(qc, slots[selected].thumb, slots[selected], r);
+        grade(qc, r, Math.floor(selected / boxes.length));
+      }
+      $("strength").value = $("tone").value + "%";
+      $("mode").textContent =
+        (example ? "DEMO · " : "") + slots.length + " / " + pool.length;
+    }
+    function select(i) {
+      selected = i;
+      swapping = false;
+      $("editor").hidden = i < 0;
+      if (i >= 0) {
+        const p = slots[i];
+        $("name").textContent = String(i + 1).padStart(3, "0") + " · " + p.key;
+        for (const key of ["x", "y", "rotate"]) $(key).value = p[key];
+        $("angle").value = p.rotate + "°";
+        $("pin").textContent = p.locked ? "解除锁定" : "锁定位置";
+        const spare = pool.filter((q) => !slots.includes(q));
+        $("spares").textContent = "从 " + spare.length + " 张候选中替换";
+        $("tray").replaceChildren();
+        for (const q of spare) {
+          const b = document.createElement("button"),
+            img = new Image();
+          img.src = q.url ??= q.thumb.toDataURL("image/jpeg", 0.72);
+          img.alt = q.key;
+          b.title = q.key;
+          b.append(img);
+          b.onclick = () => {
+            if (p.locked) return tell("请先解除锁定。");
+            slots[i] = q;
+            select(i);
+          };
+          $("tray").append(b);
+        }
+      }
+      preview();
+    }
+    $("grid").onclick = (e) => {
+      if (!slots.length || busy) return;
+      const r = e.target.getBoundingClientRect(),
+        x = (3 * (e.clientX - r.left)) / r.width,
+        y = (3 * (e.clientY - r.top)) / r.height;
+      const [w, h] = layouts[slots.length],
+        i =
+          (Math.floor(y) * 3 + Math.floor(x)) * w * h +
+          Math.floor((y % 1) * h) * w +
+          Math.floor((x % 1) * w);
+      if (!slots[i]) return;
+      if (swapping) {
+        if (slots[i].locked || slots[selected].locked)
+          return tell("请先解除锁定。");
+        [slots[i], slots[selected]] = [slots[selected], slots[i]];
+        tell("位置已交换。");
+      }
+      select(i);
+    };
+    $("pin").onclick = () => {
+      const p = slots[selected];
+      p.locked = !p.locked;
+      select(selected);
+    };
+    $("swap").onclick = () => {
+      swapping = !swapping;
+      tell(swapping ? "点击另一张照片交换位置。" : "已取消交换。");
+    };
+    $("reset").onclick = () => {
+      Object.assign(slots[selected], { x: 50, y: 50, rotate: 0 });
+      select(selected);
+    };
+    for (const k of ["x", "y", "rotate"])
+      $(k).oninput = () => {
+        slots[selected][k] = +$(k).value;
+        $("angle").value = slots[selected].rotate + "°";
+        preview();
+      };
+    $("tone").oninput = () => preview();
+    async function run(fn) {
+      if (busy) return;
+      busy = true;
+      document.body.classList.add("busy");
+      document.querySelector("main").inert = true;
+      try {
+        await fn();
+      } catch (e) {
+        tell(e.message || String(e));
+      } finally {
+        busy = false;
+        document.body.classList.remove("busy");
+        document.querySelector("main").inert = false;
+      }
+    }
+    async function decode(f) {
+      if (typeof createImageBitmap === "function") {
+        try {
+          return await createImageBitmap(f, { imageOrientation: "from-image" });
+        } catch {}
+      }
+      const u = URL.createObjectURL(f),
+        img = new Image();
+      try {
+        img.src = u;
+        await img.decode();
+        return img;
+      } finally {
+        URL.revokeObjectURL(u);
+      }
+    }
+    async function ingest(files, keys) {
+      const next = [];
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        if (i % 5 === 0) tell("分析照片 " + (i + 1) + " / " + files.length);
+        if (!/\.(jpe?g|webp|png|heic|heif|avif)$/i.test(file.name)) continue;
+        let a;
+        try {
+          a = await decode(file);
+          next.push(analyze(a, file, keys?.[i] || file.name));
+        } catch {
+        } finally {
+          a?.close?.();
+        }
+      }
+      if (next.length < 9)
+        throw Error(
+          "只读到 " +
+            next.length +
+            " 张，至少需要 9 张。HEIC 可先导出为 JPEG。",
+        );
+      pool = next;
+      slots = [];
+      example = false;
+      if (+$("count").value > next.length) $("count").value = "0";
+      arrange();
+      tell(
+        "已读取 " +
+          next.length +
+          " 张，跳过 " +
+          (files.length - next.length) +
+          " 张。发布前请检查重复、裁切和隐私。",
+      );
+    }
+    $("pick").onclick = () => $("files").click();
+    $("files").onchange = (e) =>
+      run(async () => {
+        const files = Array.from(e.target.files);
+        e.target.value = "";
+        if (files.length) await ingest(files);
+      });
+    $("sort").onclick = () =>
+      run(() => {
+        arrange();
+        tell("已重排。点选照片可锁定或替换。");
+      });
+    function blob(c, fmt) {
+      return new Promise((resolve, reject) =>
+        c.toBlob(
+          (b) => (b ? resolve(b) : reject(Error("请降低导出分辨率。"))),
+          fmt === "png" ? "image/png" : "image/jpeg",
+          0.96,
+        ),
+      );
+    }
+    async function render(j, size, fmt) {
+      const c = canvas(size),
+        ctx = c.getContext("2d"),
+        boxes = geometry(slots.length, size);
+      ctx.fillStyle = "#0b0b0c";
+      ctx.fillRect(0, 0, size, size);
+      ctx.imageSmoothingQuality = "high";
+      for (let i = 0; i < boxes.length; i++) {
+        const p = slots[j * boxes.length + i],
+          img = p.file ? await decode(p.file) : p.thumb;
+        try {
+          draw(ctx, img, p, boxes[i]);
+          grade(ctx, boxes[i], j);
+        } finally {
+          img.close?.();
+        }
+      }
+      const b = await blob(c, fmt);
+      c.width = 1;
+      return b;
+    }
+    // ZIP store mode. Image codecs already compress each entry.
+    const crcTable = Array.from({ length: 256 }, (_, v) => {
+      for (let k = 0; k < 8; k++) v = (v >>> 1) ^ (v & 1 ? 0xedb88320 : 0);
+      return v;
+    });
+    async function archive(fmt, size) {
+      const parts = [],
+        directory = [];
+      let offset = 0,
+        bytes = 0;
+      for (let i = 0; i < 9; i++) {
+        tell("正在导出 " + (i + 1) + " / 9");
+        const data = await render(i, size, fmt),
+          name = new TextEncoder().encode("0" + (i + 1) + "." + fmt);
+        let crc = -1;
+        for (const v of new Uint8Array(await data.arrayBuffer()))
+          crc = crcTable[(crc ^ v) & 255] ^ (crc >>> 8);
+        const local = new Uint8Array(30),
+          l = new DataView(local.buffer);
+        l.setUint32(0, 0x04034b50, true);
+        l.setUint16(4, 20, true);
+        l.setUint16(12, 33, true);
+        l.setUint32(14, ~crc, true);
+        l.setUint32(18, data.size, true);
+        l.setUint32(22, data.size, true);
+        l.setUint16(26, name.length, true);
+        const central = new Uint8Array(46),
+          d = new DataView(central.buffer);
+        d.setUint32(0, 0x02014b50, true);
+        d.setUint16(4, 20, true);
+        central.set(local.slice(4), 6);
+        d.setUint32(42, offset, true);
+        parts.push(local, name, data);
+        directory.push(central, name);
+        bytes += 46 + name.length;
+        offset += 30 + name.length + data.size;
+      }
+      const end = new Uint8Array(22),
+        v = new DataView(end.buffer);
+      v.setUint32(0, 0x06054b50, true);
+      v.setUint16(8, 9, true);
+      v.setUint16(10, 9, true);
+      v.setUint32(12, bytes, true);
+      v.setUint32(16, offset, true);
+      return new Blob([...parts, ...directory, end], {
+        type: "application/zip",
+      });
+    }
+    function download(b, name) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(b);
+      a.download = name;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      tell("已生成 " + name + "，请查看下载列表。");
+    }
+    $("save").onclick = () =>
+      run(async () =>
+        download(
+          await archive($("format").value.toLowerCase(), +$("size").value),
+          "year-in-hues.zip",
+        ),
+      );
+    $("overview").onclick = () =>
+      run(async () => {
+        preview(false);
+        try {
+          download(await blob($("grid"), "jpg"), "overview.jpg");
+        } finally {
+          preview();
+        }
+      });
+    // A deterministic, fictional landscape set. No sample photos or network requests.
+    function demo() {
+      let seed = 132;
+      function rand() {
+        seed = (seed * 16807) % 2147483647;
+        return seed / 2147483647;
+      }
+      pool = [];
+      slots = [];
+      example = true;
+      $("count").value = "0";
+      for (let i = 0; i < 108; i++) {
+        const a = canvas(360, 266),
+          c = a.getContext("2d"),
+          h = targets[Math.floor(i / 12)] + rand() * 17 - 8;
+        const color = (l, s = 58) => "hsl(" + h + "," + s + "%," + l + "%)";
+        const g = c.createLinearGradient(0, 0, 0, 240);
+        g.addColorStop(0, color(23 + rand() * 40));
+        g.addColorStop(0.72, color(70 + rand() * 20, 65));
+        g.addColorStop(1, color(37));
+        c.fillStyle = g;
+        c.fillRect(0, 0, 360, 266);
+        const sx = 48 + rand() * 260,
+          sy = 48 + rand() * 95;
+        c.fillStyle = "#fff5d8";
+        c.beginPath();
+        c.arc(sx, sy, 7 + rand() * 29, 0, Math.PI * 2);
+        c.fill();
+        const city = i % 5 === 0;
+        for (let layer = 0; layer < 4; layer++) {
+          c.fillStyle = color(53 - 12 * layer, 38);
+          c.beginPath();
+          c.moveTo(0, 266);
+          let v = rand() * 6;
+          for (let x = 0; x < 380; x += city ? 16 : 3) {
+            const y =
+              134 +
+              layer * 27 +
+              Math.sin(v + x / 52) * 27 +
+              Math.sin(v * 2 + x / 26) * 10 +
+              rand() * 4;
+            if (city) c.rect(x, y - rand() * 70, 16, 240);
+            else c.lineTo(x, y);
+          }
+          c.lineTo(380, 266);
+          c.fill();
+        }
+        if (i % 3 === 0) {
+          c.fillStyle = color(50, 42);
+          c.fillRect(0, 184, 360, 82);
+          for (let k = 0; k < 350; k++) {
+            c.fillStyle = rand() > 0.6 ? "#fff6db77" : "#0004";
+            c.fillRect(rand() * 360, 184 + rand() * 82, rand() * 32, 1);
+          }
+        }
+        pool.push(analyze(a, null, "示例 " + (i + 1)));
+      }
+      slots = pool.slice();
+      select(-1);
+      tell("当前是插画示例。选择同一年的照片开始制作，照片只在本机处理。");
+    }
+    $("demo").onclick = demo;
+    demo();
+  </script>
+</html>

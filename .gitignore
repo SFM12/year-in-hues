@@ -1,0 +1,11 @@
+node_modules/
+.DS_Store
+*.jpg
+*.jpeg
+*.heic
+*.png
+*.zip
+*.jsonl
+plan*.json
+photos/
+output*/
