@@ -2,7 +2,7 @@
 
 **把这一年，按颜色排列。** 给 Codex、WorkBuddy 和 DSHarness 的年度照片 Skill。连接手机，告诉 Agent 哪一年、哪些瞬间要留，再用选片台微调。
 
-[下载 Skill](https://github.com/SFM12/year-in-hues/releases/latest/download/year-in-hues.zip) · [离线项目页和选片台](https://github.com/SFM12/year-in-hues/releases/latest/download/index.html) · [发布说明](https://github.com/SFM12/year-in-hues/releases/latest)
+[项目主页](https://year-in-hues.github.io/) · [在线选片台](https://year-in-hues.github.io/#studio) · [下载 Skill](https://github.com/SFM12/year-in-hues/releases/latest/download/year-in-hues.zip) · [离线项目页和选片台](https://github.com/SFM12/year-in-hues/releases/latest/download/index.html) · [发布说明](https://github.com/SFM12/year-in-hues/releases/latest)
 
 ![年色项目页，36 张 AI 生成样片](preview.png)
 
