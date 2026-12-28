@@ -29,7 +29,9 @@ async function browser() {
 async function openApp(b) {
   const page = await b.newPage();
   await page.route(/^https?:/, (route) => route.abort());
-  await page.goto(pathToFileURL(path.resolve(__dirname, "../index.html")).href);
+  await page.goto(
+    pathToFileURL(path.resolve(__dirname, "../index.html")).href + "#studio",
+  );
   return page;
 }
 async function main() {
@@ -81,26 +83,39 @@ async function main() {
             new Set(plan.slots.map((p) => p.key)).size !== plan.slots.length
           )
             throw Error("排版需要 9、36、81 或 108 个不同的文件。");
-          slots = plan.slots.map(({ key, x = 50, y = 50, rotate = 0 }) => {
-            if (
-              !byKey.has(key) ||
-              ![x, y, rotate].every(Number.isFinite) ||
-              x < 0 ||
-              x > 100 ||
-              y < 0 ||
-              y > 100 ||
-              Math.abs(rotate) > 10
-            )
-              throw Error("文件不在候选目录中，或裁切、角度超出范围。");
-            return Object.assign(byKey.get(key), { x, y, rotate });
-          });
+          slots = plan.slots.map(
+            ({ key, x = 50, y = 50, rotate = 0, locked = false }) => {
+              if (
+                !byKey.has(key) ||
+                ![x, y, rotate].every(Number.isFinite) ||
+                x < 0 ||
+                x > 100 ||
+                y < 0 ||
+                y > 100 ||
+                Math.abs(rotate) > 10
+              )
+                throw Error("文件不在候选目录中，或裁切、角度超出范围。");
+              return Object.assign(byKey.get(key), {
+                x,
+                y,
+                rotate,
+                locked: locked === true,
+              });
+            },
+          );
         }
         preview(false);
         return {
           size,
           format,
           tone,
-          slots: slots.map(({ key, x, y, rotate }) => ({ key, x, y, rotate })),
+          slots: slots.map(({ key, x, y, rotate, locked }) => ({
+            key,
+            x,
+            y,
+            rotate,
+            locked,
+          })),
         };
       },
       { keys, plan },

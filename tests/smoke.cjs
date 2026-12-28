@@ -10,6 +10,11 @@ const fs = require("node:fs"),
     const p = await openApp(b);
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
+    await p.waitForFunction(() => slots.length === 36);
+    await p.evaluate(() => {
+      location.hash = "studio";
+      demo();
+    });
     assert.equal(await p.evaluate(() => slots.length), 108);
     const samples = await p.evaluate(() =>
       pool.map((p) => p.thumb.toDataURL().split(",")[1]),
@@ -35,6 +40,15 @@ const fs = require("node:fs"),
     await p.locator("#grid").click({ position: { x: 15, y: 15 } });
     await p.click("#pin");
     const first = await p.evaluate(() => slots[0].key);
+    const planDownload = p.waitForEvent("download");
+    await p.click("#writePlan");
+    const saved = await planDownload;
+    const file = path.join(dir, "plan.json");
+    await saved.saveAs(file);
+    await p.click("#pin");
+    await p.setInputFiles("#planFile", file);
+    await p.waitForFunction(() => !busy);
+    assert.equal(await p.evaluate(() => slots[0].locked), true);
     await p.click("#sort");
     assert.equal(await p.evaluate(() => slots[0].key), first);
     await p.selectOption("#size", "900");
