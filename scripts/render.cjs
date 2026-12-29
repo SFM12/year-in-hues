@@ -50,6 +50,9 @@ async function main() {
   const b = await browser();
   try {
     const page = await openApp(b);
+    await page.evaluate((keys) => {
+      window.batchKeys = keys;
+    }, keys);
     await page.setInputFiles(
       "#files",
       keys.map((k) => path.join(root, k)),
@@ -57,7 +60,8 @@ async function main() {
     await page.waitForFunction(() => !busy, null, { timeout: 0 });
     const result = await page.evaluate(
       ({ keys, plan }) => {
-        if (example) throw Error($("status").textContent);
+        if (example || (!slots.length && !plan.slots))
+          throw Error($("status").textContent);
         if (pool.length !== keys.length)
           throw Error(
             "有图片无法解码，请先移走损坏的文件，或将 HEIC 导出为 JPEG。",

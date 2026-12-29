@@ -1,4 +1,4 @@
 interface:
   display_name: "年色 · Year in Hues"
-  short_description: "连接 iPhone 或使用本地照片，挑片、校平并制作年度渐变九宫格"
+  short_description: "连接 iPhone、安卓或使用本地照片，挑片、校平并制作年度渐变九宫格"
   default_prompt: "用 $year-in-hues 从我指定的相册中挑片制作年度九宫格，先核对设备、年份和隐私范围。"

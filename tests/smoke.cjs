@@ -10,7 +10,7 @@ const fs = require("node:fs"),
     const p = await openApp(b);
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
-    await p.waitForFunction(() => slots.length === 36);
+    await p.waitForFunction(() => slots.length === 108);
     await p.evaluate(() => {
       location.hash = "studio";
       demo();
@@ -24,6 +24,67 @@ const fs = require("node:fs"),
       fs.writeFileSync(f, Buffer.from(s, "base64"));
       return f;
     });
+    await p.context().setOffline(true);
+    await p.evaluate(() => (location.hash = "home"));
+    await p.locator("#mosaic button").first().click();
+    await p.click("#next");
+    assert.equal(await p.locator("#number").textContent(), "2 / 9");
+    await p.click("#dismiss");
+    await p.getByText("豆包工作", { exact: true }).click();
+    await p.selectOption("#source", { index: 1 });
+    assert.match(await p.locator("#words").innerText(), /安卓/);
+    await p.selectOption("#task", { index: 2 });
+    assert.match(await p.locator("#words").innerText(), /锁定/);
+    for (const width of [360, 390, 860, 1200]) {
+      await p.setViewportSize({ width, height: 850 });
+      assert.ok(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+    }
+    await p.evaluate(() => (location.hash = "studio"));
+    async function input(id, files) {
+      await p.setInputFiles(id, files);
+      await p.waitForFunction(() => !busy);
+    }
+    await input("#files", photos.slice(0, 6));
+    assert.equal(await p.evaluate(() => pool.length), 6);
+    await input("#extra", photos.slice(6, 12));
+    assert.equal(await p.evaluate(() => slots.length), 9);
+    const original = await p.evaluate(() => slots.map((s) => s.key));
+    await p.evaluate(() => select(1));
+    await input("#newPhoto", photos[13]);
+    const after = await p.evaluate(() => slots.map((s) => s.key));
+    assert.equal(after.filter((k, i) => original[i] !== k).length, 1);
+    await p.click("#undo");
+    assert.deepEqual(await p.evaluate(() => slots.map((s) => s.key)), original);
+    await p.evaluate(() => select(2));
+    await p.click("#change");
+    assert.notEqual(await p.evaluate(() => slots[2].key), original[2]);
+    await p.click("#auto");
+    await p.selectOption("#size", "900");
+    const one = p.waitForEvent("download");
+    await p.evaluate(() => document.querySelector("#single button").click());
+    assert.equal((await one).suggestedFilename(), "01.jpg");
+    assert.equal(
+      await p.evaluate(() => {
+        const a = canvas(128, 96),
+          ctx = a.getContext("2d");
+        ctx.fillStyle = "white";
+        ctx.fillRect(0, 0, 128, 96);
+        ctx.fillStyle = "black";
+        for (let x = 0; x < 128; x++)
+          ctx.fillRect(
+            x,
+            48 + Math.round((x - 64) * Math.tan(Math.PI / 90)),
+            1,
+            48,
+          );
+        return horizon(a);
+      }),
+      -2,
+    );
     for (const [n, expected] of [
       [9, 9],
       [40, 36],
