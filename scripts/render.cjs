@@ -26,8 +26,12 @@ async function browser() {
       : { channel: process.env.HUES_BROWSER || "chrome" },
   );
 }
-async function openApp(b) {
+async function openApp(b, batch = true) {
   const page = await b.newPage();
+  if (batch)
+    await page.addInitScript(() => {
+      window.huesBatch = true;
+    });
   await page.route(/^https?:/, (route) => route.abort());
   await page.goto(
     pathToFileURL(path.resolve(__dirname, "../index.html")).href + "#studio",
@@ -69,9 +73,9 @@ async function main() {
         pool.forEach((p, i) => (p.key = keys[i]));
         setColors(plan.palette ?? "classic", plan.direction ?? "down");
         if (!plan.slots && (plan.palette || plan.direction)) arrange();
-        const spacing = plan.spacing ?? (plan.slots ? "compact" : "film");
+        const spacing = plan.spacing ?? (plan.slots ? "compact" : "balanced");
         if (!spacingModes.includes(spacing))
-          throw Error("间距需为 film、medium 或 compact。");
+          throw Error("间距需为 balanced、film、medium 或 compact。");
         $("spacing").value = spacing;
         const tone = plan.tone ?? 40,
           size = plan.size ?? 3600,
@@ -138,6 +142,9 @@ async function main() {
           palette,
           direction,
           spacing,
+          excluded: Array.isArray(plan.excluded)
+            ? plan.excluded.filter((k) => keys.includes(k))
+            : [],
           slots: slots.map(
             ({
               key,

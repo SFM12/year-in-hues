@@ -7,10 +7,30 @@ const fs = require("node:fs"),
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hues-"));
   const b = await browser();
   try {
-    const p = await openApp(b);
+    const p = await openApp(b, false);
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
     await p.waitForFunction(() => slots.length === 108);
+    assert.equal(await p.locator("#photos input:checked").count(), 108);
+    await p.click("#selectNone");
+    assert.equal(await p.locator("#makeGrid").isDisabled(), true);
+    await p.click("#selectAll");
+    await p.locator("#photos .photoCell").first().click();
+    assert.equal(await p.locator("#photos input:checked").count(), 107);
+    await p.click("#checkedOnly");
+    assert.equal(await p.locator("#photos .photoCell:visible").count(), 107);
+    await p.click("#makeGrid");
+    assert.equal(
+      await p.evaluate(() => slots.length === 81 && !slots.includes(pool[0])),
+      true,
+    );
+    await p.click("#auto");
+    assert.equal(await p.evaluate(() => !slots.includes(pool[0])), true);
+    await p.click("#editChoices");
+    await p.click("#selectAll");
+    await p.click("#suggest");
+    await p.click("#makeGrid");
+    assert.equal(await p.evaluate(() => slots.length), 108);
     await p.evaluate(() => {
       location.hash = "studio";
       demo();
@@ -28,9 +48,39 @@ const fs = require("node:fs"),
     assert.deepEqual(
       await p.evaluate(() => [geometry(108, 3600)[0], geometry(108, 3600)[11]]),
       [
-        [0, 108, 1056, 684],
-        [2544, 2808, 1056, 684],
+        [0, 0, 1056, 738],
+        [2544, 2862, 1056, 738],
       ],
+    );
+    assert.equal(
+      await p.evaluate(() => {
+        const { s, pitch } = gridMetrics();
+        if (pitch - s !== s * 0.06) return false;
+        for (const n of [9, 36, 81, 108])
+          for (const size of [s, 900, 1800, 3600]) {
+            const [cols] = layouts[n],
+              boxes = geometry(n, size),
+              gap = size * 0.06;
+            for (const [i, [x, y, w, h]] of boxes.entries()) {
+              if (
+                i % cols === 0
+                  ? x !== 0
+                  : x - boxes[i - 1][0] - boxes[i - 1][2] !== gap
+              )
+                return false;
+              if (
+                i < cols
+                  ? y !== 0
+                  : y - boxes[i - cols][1] - boxes[i - cols][3] !== gap
+              )
+                return false;
+              if (i % cols === cols - 1 && x + w !== size) return false;
+              if (i >= boxes.length - cols && y + h !== size) return false;
+            }
+          }
+        return true;
+      }),
+      true,
     );
     await p.evaluate(() => select(-1));
     const hit = async (x, y) =>
@@ -89,11 +139,23 @@ const fs = require("node:fs"),
     await p.click("#undo");
     assert.equal(await p.inputValue("#palette"), "classic");
     await p.evaluate(() => (location.hash = "home"));
-    await p.getByText("豆包工作", { exact: true }).click();
-    await p.selectOption("#source", { index: 1 });
-    assert.match(await p.locator("#words").innerText(), /安卓/);
+    assert.match(await p.locator("#words").textContent(), /year-in-hues.zip/);
+    await p.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText(value) {
+            window.copied = value;
+          },
+        },
+      }),
+    );
+    await p.click("#copy");
+    assert.match(await p.evaluate(() => window.copied), /SKILL.md/);
+    await p.locator("#readPrompt summary").click();
+    await p.selectOption("#source", { index: 2 });
+    assert.match(await p.locator("#words").textContent(), /安卓/);
     await p.selectOption("#task", { index: 2 });
-    assert.match(await p.locator("#words").innerText(), /锁定/);
+    assert.match(await p.locator("#words").textContent(), /锁定/);
     for (const width of [360, 390, 860, 1200]) {
       await p.setViewportSize({ width, height: 850 });
       assert.ok(
@@ -110,6 +172,26 @@ const fs = require("node:fs"),
     await input("#files", photos.slice(0, 6));
     assert.equal(await p.evaluate(() => pool.length), 6);
     await input("#extra", photos.slice(6, 12));
+    await p.locator("#photos .photoCell").first().click();
+    await input("#extra", photos.slice(0, 12));
+    assert.equal(
+      await p.evaluate(() => pool.length === 12 && draft.size === 11),
+      true,
+    );
+    await p.click("#makeGrid");
+    const saving = p.waitForEvent("download");
+    await p.click("#writePlan");
+    const savedChoices = path.join(dir, "gallery.json");
+    await (await saving).saveAs(savedChoices);
+    await p.click("#editChoices");
+    await p.click("#selectAll");
+    await p.click("#makeGrid");
+    await input("#planFile", savedChoices);
+    await p.click("#editChoices");
+    assert.equal(await p.locator("#photos input:checked").count(), 11);
+    assert.equal(await p.locator("#photos input").first().isChecked(), false);
+    await p.click("#selectAll");
+    await p.click("#makeGrid");
     assert.equal(await p.evaluate(() => slots.length), 9);
     const original = await p.evaluate(() => slots.map((s) => s.key));
     await p.evaluate(() => select(1));
@@ -151,6 +233,8 @@ const fs = require("node:fs"),
       [108, 108],
     ]) {
       await p.setInputFiles("#files", photos.slice(0, n));
+      await p.waitForFunction(() => !busy);
+      await p.click("#makeGrid");
       await p.waitForFunction(() => !busy);
       assert.equal(
         await p.evaluate(() => (example ? 0 : new Set(slots).size)),
@@ -214,6 +298,12 @@ const fs = require("node:fs"),
       assert.equal(data.readUInt16BE(pos + 36), 0xffd8);
       pos += 36 + data.readUInt32LE(pos + 18);
     }
+    await p.click("#editChoices");
+    await input("#directory", dir);
+    const before = await p.evaluate(() => pool.length);
+    await input("#directory", dir);
+    assert.equal(await p.evaluate(() => pool.length), before);
+    assert.equal(before, 108);
     assert.deepEqual(errors, []);
     console.log("OK: 4 layouts, local file import, pin, nine JPEG entries");
   } finally {
