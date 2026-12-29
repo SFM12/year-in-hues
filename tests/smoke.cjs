@@ -154,8 +154,30 @@ const fs = require("node:fs"),
     await p.locator("#readPrompt summary").click();
     await p.selectOption("#source", { index: 2 });
     assert.match(await p.locator("#words").textContent(), /安卓/);
-    await p.selectOption("#task", { index: 2 });
-    assert.match(await p.locator("#words").textContent(), /锁定/);
+    assert.equal(await p.locator("#task").count(), 0);
+    await p.fill("#year", "2023");
+    await p.click("#copy");
+    const copied = await p.evaluate(() => window.copied);
+    assert.equal(copied, await p.locator("#words").textContent());
+    assert.ok(
+      copied.includes("2023") &&
+        copied.includes("安卓") &&
+        copied.includes("references/workflow.md"),
+    );
+    await p.fill("#year", "23");
+    assert.ok(await p.isDisabled("#copy"));
+    await p.fill("#year", "2024");
+    await p.selectOption("#source", { index: 3 });
+    await p.click("#copy");
+    const folderPrompt = await p.evaluate(() => window.copied);
+    assert.ok(folderPrompt.includes("2024") && !folderPrompt.includes("安卓"));
+    await p.selectOption("#source", { index: 0 });
+    const prompt = await p.locator("#words").textContent();
+    assert.ok(
+      fs
+        .readFileSync(path.join(__dirname, "../README.md"), "utf8")
+        .includes(prompt.replace(" 2024 年", "今年")),
+    );
     for (const width of [360, 390, 860, 1200]) {
       await p.setViewportSize({ width, height: 850 });
       assert.ok(
