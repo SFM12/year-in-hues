@@ -67,6 +67,8 @@ async function main() {
             "有图片无法解码，请先移走损坏的文件，或将 HEIC 导出为 JPEG。",
           );
         pool.forEach((p, i) => (p.key = keys[i]));
+        setColors(plan.palette ?? "classic", plan.direction ?? "down");
+        if (!plan.slots && (plan.palette || plan.direction)) arrange();
         const spacing = plan.spacing ?? (plan.slots ? "compact" : "film");
         if (!spacingModes.includes(spacing))
           throw Error("间距需为 film、medium 或 compact。");
@@ -92,7 +94,19 @@ async function main() {
           )
             throw Error("排版需要 9、36、81 或 108 个不同的文件。");
           slots = plan.slots.map(
-            ({ key, x = 50, y = 50, rotate = 0, locked = false }) => {
+            ({
+              key,
+              x = 50,
+              y = 50,
+              rotate = 0,
+              locked = false,
+              warmth = 0,
+              saturation = 0,
+              exposure = 0,
+              match = 0,
+            }) => {
+              if (!validTune({ warmth, saturation, exposure, match }))
+                throw Error("单图色彩参数超出范围。");
               if (
                 !byKey.has(key) ||
                 ![x, y, rotate].every(Number.isFinite) ||
@@ -107,6 +121,10 @@ async function main() {
                 x,
                 y,
                 rotate,
+                warmth,
+                saturation,
+                exposure,
+                match,
                 locked: locked === true,
               });
             },
@@ -117,14 +135,32 @@ async function main() {
           size,
           format,
           tone,
+          palette,
+          direction,
           spacing,
-          slots: slots.map(({ key, x, y, rotate, locked }) => ({
-            key,
-            x,
-            y,
-            rotate,
-            locked,
-          })),
+          slots: slots.map(
+            ({
+              key,
+              x,
+              y,
+              rotate,
+              locked,
+              warmth,
+              saturation,
+              exposure,
+              match,
+            }) => ({
+              warmth,
+              saturation,
+              exposure,
+              match,
+              key,
+              x,
+              y,
+              rotate,
+              locked,
+            }),
+          ),
         };
       },
       { keys, plan },

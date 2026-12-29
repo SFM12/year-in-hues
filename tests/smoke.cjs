@@ -56,6 +56,39 @@ const fs = require("node:fs"),
     await p.click("#next");
     assert.equal(await p.locator("#number").textContent(), "2 / 9");
     await p.click("#dismiss");
+    await p.click("#homeTheme");
+    assert.equal(
+      await p.evaluate(() => $("homePost").classList.contains("day")),
+      true,
+    );
+    await p.click("#homeTheme");
+    await p.evaluate(() => (location.hash = "studio"));
+    await p.click("#viewMode");
+    await p.fill("#nickname", "仅作预览");
+    await p.fill("#captionText", "今天\n天气好");
+    await p.click("#theme");
+    assert.equal(await p.locator("#postText").textContent(), "今天\n天气好");
+    assert.equal(
+      await p.evaluate(() => $("studioPost").classList.contains("day")),
+      true,
+    );
+    await p.click("#viewMode");
+    const firstKeys = await p.evaluate(() => slots.map((p) => p.key));
+    await p.selectOption("#direction", "right");
+    assert.equal(await p.evaluate(() => slots[12].key), firstKeys[36]);
+    await p.selectOption("#direction", "down");
+    assert.deepEqual(
+      await p.evaluate(() => slots.map((p) => p.key)),
+      firstKeys,
+    );
+    await p.selectOption("#palette", "sunset");
+    assert.deepEqual(
+      await p.evaluate(() => slots.map((p) => p.key).sort()),
+      firstKeys.sort(),
+    );
+    await p.click("#undo");
+    assert.equal(await p.inputValue("#palette"), "classic");
+    await p.evaluate(() => (location.hash = "home"));
     await p.getByText("豆包工作", { exact: true }).click();
     await p.selectOption("#source", { index: 1 });
     assert.match(await p.locator("#words").innerText(), /安卓/);
@@ -127,18 +160,42 @@ const fs = require("node:fs"),
     await p.locator("#grid").click({ position: { x: 15, y: 15 } });
     await p.click("#pin");
     const first = await p.evaluate(() => slots[0].key);
+    await p.selectOption("#direction", "diag");
+    await p.selectOption("#palette", "sea");
+    assert.equal(await p.evaluate(() => slots[0].key), first);
+    await p.evaluate(() => select(0));
+    await p.click("#matchColor");
+    await p.locator("#warmth").fill("12");
+    await p.locator("#exposure").fill("-4");
+    await p.locator("#saturation").fill("15");
+    assert.equal(await p.evaluate(() => slots[0].match), 65);
     await p.selectOption("#spacing", "medium");
     const planDownload = p.waitForEvent("download");
     await p.click("#writePlan");
     const saved = await planDownload;
     const file = path.join(dir, "plan.json");
     await saved.saveAs(file);
+    assert.ok(!fs.readFileSync(file, "utf8").includes("仅作预览"));
+    await p.click("#clearColor");
+    await p.selectOption("#palette", "night");
+    await p.evaluate(() => select(0));
     await p.selectOption("#spacing", "compact");
     await p.click("#pin");
     await p.setInputFiles("#planFile", file);
     await p.waitForFunction(() => !busy);
     assert.equal(await p.evaluate(() => slots[0].locked), true);
     assert.equal(await p.inputValue("#spacing"), "medium");
+    assert.deepEqual(
+      await p.evaluate(() => [
+        palette,
+        direction,
+        slots[0].match,
+        slots[0].warmth,
+        slots[0].exposure,
+        slots[0].saturation,
+      ]),
+      ["sea", "diag", 65, 12, -4, 15],
+    );
     await p.click("#sort");
     assert.equal(await p.evaluate(() => slots[0].key), first);
     await p.selectOption("#size", "900");
