@@ -25,6 +25,32 @@ const fs = require("node:fs"),
       return f;
     });
     await p.context().setOffline(true);
+    assert.deepEqual(
+      await p.evaluate(() => [geometry(108, 3600)[0], geometry(108, 3600)[11]]),
+      [
+        [0, 108, 1056, 684],
+        [2544, 2808, 1056, 684],
+      ],
+    );
+    await p.evaluate(() => select(-1));
+    const hit = async (x, y) =>
+      p.evaluate(
+        ([x, y]) => {
+          const c = $("grid"),
+            r = c.getBoundingClientRect();
+          c.dispatchEvent(
+            new MouseEvent("click", {
+              clientX: r.left + (x * r.width) / c.width,
+              clientY: r.top + (y * r.height) / c.height,
+            }),
+          );
+          return selected;
+        },
+        [x, y],
+      );
+    assert.equal(await hit(195, 60), -1);
+    assert.equal(await hit(620, 60), -1);
+    assert.equal(await hit(1770, 1810), 107);
     await p.evaluate(() => (location.hash = "home"));
     await p.locator("#mosaic button").first().click();
     await p.click("#next");
@@ -101,15 +127,18 @@ const fs = require("node:fs"),
     await p.locator("#grid").click({ position: { x: 15, y: 15 } });
     await p.click("#pin");
     const first = await p.evaluate(() => slots[0].key);
+    await p.selectOption("#spacing", "medium");
     const planDownload = p.waitForEvent("download");
     await p.click("#writePlan");
     const saved = await planDownload;
     const file = path.join(dir, "plan.json");
     await saved.saveAs(file);
+    await p.selectOption("#spacing", "compact");
     await p.click("#pin");
     await p.setInputFiles("#planFile", file);
     await p.waitForFunction(() => !busy);
     assert.equal(await p.evaluate(() => slots[0].locked), true);
+    assert.equal(await p.inputValue("#spacing"), "medium");
     await p.click("#sort");
     assert.equal(await p.evaluate(() => slots[0].key), first);
     await p.selectOption("#size", "900");

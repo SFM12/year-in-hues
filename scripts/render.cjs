@@ -67,6 +67,10 @@ async function main() {
             "有图片无法解码，请先移走损坏的文件，或将 HEIC 导出为 JPEG。",
           );
         pool.forEach((p, i) => (p.key = keys[i]));
+        const spacing = plan.spacing ?? (plan.slots ? "compact" : "film");
+        if (!spacingModes.includes(spacing))
+          throw Error("间距需为 film、medium 或 compact。");
+        $("spacing").value = spacing;
         const tone = plan.tone ?? 40,
           size = plan.size ?? 3600,
           format = plan.format ?? "jpg";
@@ -113,6 +117,7 @@ async function main() {
           size,
           format,
           tone,
+          spacing,
           slots: slots.map(({ key, x, y, rotate, locked }) => ({
             key,
             x,
