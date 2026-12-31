@@ -92,10 +92,29 @@ const fs = require("node:fs"),
       return f;
     });
 
+    await p.evaluate(() => {
+      window.steps = [];
+      new MutationObserver(() => steps.push($("activity").textContent)).observe(
+        $("activity"),
+        { childList: true },
+      );
+    });
     const choose = p.waitForEvent("filechooser");
     await p.click("#addFiles");
     await (await choose).setFiles(photos);
     await p.waitForFunction(() => !busy && pool.length === 108);
+    assert.equal(await p.evaluate(() => slots.length), 108);
+    assert.ok(await p.isVisible("#desk"));
+    assert.equal(await p.isVisible("#working"), false);
+    assert.ok(await p.evaluate(() => new Set(steps).size >= 4));
+    const fingerprint = () =>
+      p.evaluate(() => $("grid").toDataURL("image/jpeg", 0.35));
+    const graded = await fingerprint();
+    await p.click("#compare");
+    assert.ok((await fingerprint()) !== graded);
+    await p.click("#compare");
+    assert.ok((await fingerprint()) === graded);
+    await p.click("#editChoices");
     await p.click("#navstudio");
     await p.click("#try");
     assert.equal(
@@ -112,16 +131,19 @@ const fs = require("node:fs"),
     await p.click("#checkedOnly");
     assert.equal(await p.locator("#photos .photoCell:visible").count(), 107);
     await p.click("#makeGrid");
+    await p.waitForFunction(() => !busy);
     assert.equal(
       await p.evaluate(() => slots.length === 81 && !slots.includes(pool[0])),
       true,
     );
     await p.click("#auto");
+    await p.waitForFunction(() => !busy);
     assert.equal(await p.evaluate(() => !slots.includes(pool[0])), true);
     await p.click("#editChoices");
     await p.click("#selectAll");
     await p.click("#suggest");
     await p.click("#makeGrid");
+    await p.waitForFunction(() => !busy);
     assert.equal(await p.evaluate(() => slots.length), 108);
     await p.context().setOffline(true);
     assert.deepEqual(
@@ -270,6 +292,13 @@ const fs = require("node:fs"),
       await p.setInputFiles(id, files);
       await p.waitForFunction(() => !busy);
     }
+    await p.reload();
+    await p.check("#manualFirst");
+    await input("#files", photos.slice(0, 12));
+    assert.equal(await p.evaluate(() => slots.length), 0);
+    assert.ok(await p.isVisible("#makeGrid"));
+    await p.reload();
+    await p.check("#manualFirst");
     await input("#files", photos.slice(0, 6));
     assert.equal(await p.evaluate(() => pool.length), 6);
     await input("#extra", photos.slice(6, 12));
@@ -280,6 +309,7 @@ const fs = require("node:fs"),
       true,
     );
     await p.click("#makeGrid");
+    await p.waitForFunction(() => !busy);
     const saving = p.waitForEvent("download");
     await p.click("#writePlan");
     const savedChoices = path.join(dir, "gallery.json");
@@ -287,12 +317,14 @@ const fs = require("node:fs"),
     await p.click("#editChoices");
     await p.click("#selectAll");
     await p.click("#makeGrid");
+    await p.waitForFunction(() => !busy);
     await input("#planFile", savedChoices);
     await p.click("#editChoices");
     assert.equal(await p.locator("#photos input:checked").count(), 11);
     assert.equal(await p.locator("#photos input").first().isChecked(), false);
     await p.click("#selectAll");
     await p.click("#makeGrid");
+    await p.waitForFunction(() => !busy);
     assert.equal(await p.evaluate(() => slots.length), 9);
     const original = await p.evaluate(() => slots.map((s) => s.key));
     await p.evaluate(() => select(1));
@@ -305,6 +337,7 @@ const fs = require("node:fs"),
     await p.click("#change");
     assert.notEqual(await p.evaluate(() => slots[2].key), original[2]);
     await p.click("#auto");
+    await p.waitForFunction(() => !busy);
     await p.selectOption("#size", "900");
     const one = p.waitForEvent("download");
     await p.evaluate(() => document.querySelector("#single button").click());
@@ -379,6 +412,7 @@ const fs = require("node:fs"),
       ["sea", "diag", 65, 12, -4, 15],
     );
     await p.click("#sort");
+    await p.waitForFunction(() => !busy);
     assert.equal(await p.evaluate(() => slots[0].key), first);
     await p.selectOption("#size", "900");
     const dl = p.waitForEvent("download");
@@ -402,6 +436,85 @@ const fs = require("node:fs"),
     await input("#directory", dir);
     assert.equal(await p.evaluate(() => pool.length), before);
     assert.equal(before, 108);
+    await p.reload();
+    await input("#files", photos.slice(0, 6));
+    assert.ok(await p.isDisabled("#makeGrid"));
+    await input("#extra", photos.slice(6, 9));
+    assert.equal(await p.evaluate(() => slots.length), 9);
+    // Excess blue photos precede a complete palette. Automatic selection
+    // should keep all nine groups represented, with all spares accessible.
+    await p.reload();
+    await p.evaluate(async () => {
+      const dt = new DataTransfer();
+      for (let i = 0; i < 150; i++) {
+        const c = canvas(160, 110),
+          ctx = c.getContext("2d");
+        const h = i < 42 ? 216 : targets[Math.floor((i - 42) / 12)];
+        ctx.fillStyle = `hsl(${h} 70% ${32 + ((i * 17) % 31)}%)`;
+        ctx.fillRect(0, 0, 160, 110);
+        for (let q = 0; q < 12; q++) {
+          ctx.fillStyle = q % 2 ? "#0008" : "#fff7";
+          ctx.fillRect(
+            (i * 31 + q * 19) % 160,
+            (i * 23 + q * 37) % 110,
+            12,
+            21,
+          );
+        }
+        dt.items.add(
+          new File([await new Promise((ok) => c.toBlob(ok))], i + ".png", {
+            type: "image/png",
+          }),
+        );
+      }
+      $("extra").files = dt.files;
+      $("extra").dispatchEvent(new Event("change"));
+    });
+    await p.waitForFunction(() => !busy);
+    assert.deepEqual(
+      await p.evaluate(() => [pool.length, new Set(slots).size, isGallery]),
+      [150, 108, false],
+    );
+    const coverage = await p.evaluate(() =>
+      targets.map(
+        (t, j) =>
+          slots
+            .slice(j * 12, (j + 1) * 12)
+            .filter((s) => hueDistance(s.hue, t) < 18).length,
+      ),
+    );
+    console.log("150 candidates: matches per group", coverage);
+    assert.ok(coverage.every((n) => n >= 8));
+    const beforeSwap = await p.evaluate(() => slots.map((s) => s.key));
+    await p.click("#move");
+    await hit(40, 40);
+    await hit(700, 50);
+    assert.deepEqual(
+      await p.evaluate(() => [
+        slots[0].key,
+        slots[12].key,
+        slots[0].locked,
+        slots[12].locked,
+      ]),
+      [beforeSwap[12], beforeSwap[0], true, true],
+    );
+    await p.click("#undo");
+    assert.deepEqual(
+      await p.evaluate(() => slots.map((s) => s.key)),
+      beforeSwap,
+    );
+    await p.evaluate(() => select(0));
+    await p.click("#spares");
+    assert.equal(await p.locator("#tray button").count(), 42);
+    await p.locator("#tray button").first().click();
+    const replacement = await p.evaluate(() => slots[0].key);
+    assert.ok(!beforeSwap.includes(replacement));
+    await p.click("#sort");
+    await p.waitForFunction(() => !busy);
+    assert.deepEqual(await p.evaluate(() => [slots[0].key, slots[0].locked]), [
+      replacement,
+      true,
+    ]);
     assert.deepEqual(errors, []);
     console.log("OK: 4 layouts, local file import, pin, nine JPEG entries");
   } finally {

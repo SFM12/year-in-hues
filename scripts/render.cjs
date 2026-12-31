@@ -108,8 +108,9 @@ async function main() {
               saturation = 0,
               exposure = 0,
               match = 0,
+              shift,
             }) => {
-              if (!validTune({ warmth, saturation, exposure, match }))
+              if (!validTune({ warmth, saturation, exposure, match, shift }))
                 throw Error("单图色彩参数超出范围。");
               if (
                 !byKey.has(key) ||
@@ -129,6 +130,7 @@ async function main() {
                 saturation,
                 exposure,
                 match,
+                shift,
                 locked: locked === true,
               });
             },
@@ -156,11 +158,13 @@ async function main() {
               saturation,
               exposure,
               match,
+              shift,
             }) => ({
               warmth,
               saturation,
               exposure,
               match,
+              shift,
               key,
               x,
               y,
