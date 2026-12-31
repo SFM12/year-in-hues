@@ -110,6 +110,25 @@ const fs = require("node:fs"),
     const fingerprint = () =>
       p.evaluate(() => $("grid").toDataURL("image/jpeg", 0.35));
     const graded = await fingerprint();
+    assert.match(await p.textContent("#dimensions"), /216 像素/);
+    assert.deepEqual(
+      await p.evaluate(() => {
+        const c = overviewCanvas(),
+          { s, pitch } = gridMetrics(c);
+        return [c.width, c.height, s, pitch - s];
+      }),
+      [2808, 2808, 900, 54],
+    );
+    const autoOrder = await p.evaluate(() => slots.map((s) => s.key));
+    const agent = await openApp(b, true);
+    await agent.setInputFiles("#files", photos.slice().reverse());
+    await agent.waitForFunction(() => !busy);
+    assert.deepEqual(
+      await agent.evaluate(() => slots.map((s) => s.key)),
+      autoOrder,
+    );
+    assert.equal(await agent.inputValue("#spacing"), "balanced");
+    await agent.close();
     await p.click("#compare");
     assert.ok((await fingerprint()) !== graded);
     await p.click("#compare");
@@ -391,6 +410,18 @@ const fs = require("node:fs"),
     const file = path.join(dir, "plan.json");
     await saved.saveAs(file);
     assert.ok(!fs.readFileSync(file, "utf8").includes("仅作预览"));
+    const legacy = JSON.parse(fs.readFileSync(file, "utf8"));
+    delete legacy.spacing;
+    const legacyPath = path.join(dir, "no-spacing.json");
+    fs.writeFileSync(legacyPath, JSON.stringify(legacy));
+    await p.selectOption("#spacing", "compact");
+    await input("#planFile", legacyPath);
+    assert.equal(await p.inputValue("#spacing"), "balanced");
+    assert.deepEqual(
+      await p.evaluate(() => slots.map((s) => s.key)),
+      legacy.slots.map((s) => s.key),
+    );
+    await p.evaluate(() => select(0));
     await p.click("#clearColor");
     await p.selectOption("#palette", "night");
     await p.evaluate(() => select(0));

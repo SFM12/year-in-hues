@@ -72,11 +72,13 @@ async function main() {
           );
         pool.forEach((p, i) => (p.key = keys[i]));
         setColors(plan.palette ?? "classic", plan.direction ?? "down");
-        if (!plan.slots && (plan.palette || plan.direction)) arrange();
-        const spacing = plan.spacing ?? (plan.slots ? "compact" : "balanced");
-        if (!spacingModes.includes(spacing))
-          throw Error("间距需为 balanced、film、medium 或 compact。");
+        const spacing = resolveSpacing(plan.spacing);
         $("spacing").value = spacing;
+        if (
+          !plan.slots &&
+          (plan.palette || plan.direction || spacing !== defaultSpacing)
+        )
+          arrange();
         const tone = plan.tone ?? 40,
           size = plan.size ?? 3600,
           format = plan.format ?? "jpg";
@@ -136,7 +138,6 @@ async function main() {
             },
           );
         }
-        preview(false);
         return {
           size,
           format,
@@ -181,8 +182,7 @@ async function main() {
       JSON.stringify(result, null, 2),
     );
     await page
-      .locator("#grid")
-      .evaluate((c) => c.toDataURL("image/jpeg", 0.95))
+      .evaluate(() => overviewCanvas().toDataURL("image/jpeg", 0.96))
       .then((s) =>
         fs.writeFileSync(
           path.join(dest, "overview.jpg"),
@@ -201,7 +201,9 @@ async function main() {
     console.log(
       "完成 " +
         result.slots.length +
-        " 张选片。仅分享 photos.zip 和 overview.jpg，plan.json 含私人文件名。",
+        " 张选片，间距 " +
+        result.spacing +
+        "。仅分享 photos.zip 和 overview.jpg，plan.json 含私人文件名。",
     );
   } finally {
     await b.close();
