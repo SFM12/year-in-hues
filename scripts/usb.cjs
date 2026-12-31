@@ -138,7 +138,7 @@ async function iphone() {
       await page.setInputFiles("#files", files);
       await page.waitForFunction(() => !busy, null, { timeout: 0 });
       const order = await page.evaluate(() => {
-        if (example) return [];
+        if (!pool.length) return [];
         const ranked = pool.slice().sort((a, b) => b.score - a.score);
         const keep = [];
         for (const p of ranked)

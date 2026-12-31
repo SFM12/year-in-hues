@@ -10,7 +10,99 @@ const fs = require("node:fs"),
     const p = await openApp(b, false);
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
-    await p.waitForFunction(() => slots.length === 108);
+    await p.context().setOffline(true);
+    const assertEmpty = async () => {
+      await p.waitForSelector("#library");
+      assert.deepEqual(
+        await p.evaluate(() => [pool.length, slots.length, draft.size]),
+        [0, 0, 0],
+      );
+      assert.equal(await p.locator("#photos input").count(), 0);
+      assert.equal(await p.isVisible("#addFiles"), true);
+      assert.equal(await p.isVisible("#addFolder"), true);
+      assert.equal(await p.isVisible("#desk"), false);
+      assert.equal(await p.isVisible("#makeGrid"), false);
+    };
+    await assertEmpty();
+    assert.equal(await p.locator("#mosaic button").count(), 0);
+    await p.click("#navstudio");
+    await p.waitForSelector("#mosaic button");
+    assert.equal(await p.locator("#mosaic button").count(), 9);
+    await p.click("#try");
+    await assertEmpty();
+    const samples = await p.evaluate(() => {
+      let seed = 132;
+      function rand() {
+        seed = (seed * 16807) % 2147483647;
+        return seed / 2147483647;
+      }
+      const files = [];
+      for (let i = 0; i < 108; i++) {
+        const a = canvas(360, 266),
+          c = a.getContext("2d"),
+          h = targets[Math.floor(i / 12)] + rand() * 17 - 8;
+        const color = (l, s = 58) => "hsl(" + h + "," + s + "%," + l + "%)";
+        const g = c.createLinearGradient(0, 0, 0, 240);
+        g.addColorStop(0, color(23 + rand() * 40));
+        g.addColorStop(0.72, color(70 + rand() * 20, 65));
+        g.addColorStop(1, color(37));
+        c.fillStyle = g;
+        c.fillRect(0, 0, 360, 266);
+        const sx = 48 + rand() * 260,
+          sy = 48 + rand() * 95;
+        c.fillStyle = "#fff5d8";
+        c.beginPath();
+        c.arc(sx, sy, 7 + rand() * 29, 0, Math.PI * 2);
+        c.fill();
+        const city = i % 5 === 0;
+        for (let layer = 0; layer < 4; layer++) {
+          c.fillStyle = color(53 - 12 * layer, 38);
+          c.beginPath();
+          c.moveTo(0, 266);
+          let v = rand() * 6;
+          for (let x = 0; x < 380; x += city ? 16 : 3) {
+            const y =
+              134 +
+              layer * 27 +
+              Math.sin(v + x / 52) * 27 +
+              Math.sin(v * 2 + x / 26) * 10 +
+              rand() * 4;
+            if (city) c.rect(x, y - rand() * 70, 16, 240);
+            else c.lineTo(x, y);
+          }
+          c.lineTo(380, 266);
+          c.fill();
+        }
+        if (i % 3 === 0) {
+          c.fillStyle = color(50, 42);
+          c.fillRect(0, 184, 360, 82);
+          for (let k = 0; k < 350; k++) {
+            c.fillStyle = rand() > 0.6 ? "#fff6db77" : "#0004";
+            c.fillRect(rand() * 360, 184 + rand() * 82, rand() * 32, 1);
+          }
+        }
+
+        files.push(a.toDataURL().split(",")[1]);
+      }
+      return files;
+    });
+    const photos = samples.map((s, i) => {
+      const f = path.join(dir, "样片 " + i + ".png");
+      fs.writeFileSync(f, Buffer.from(s, "base64"));
+      return f;
+    });
+
+    const choose = p.waitForEvent("filechooser");
+    await p.click("#addFiles");
+    await (await choose).setFiles(photos);
+    await p.waitForFunction(() => !busy && pool.length === 108);
+    await p.click("#navstudio");
+    await p.click("#try");
+    assert.equal(
+      await p.evaluate(() => pool.every((x) => x.file instanceof File)),
+      true,
+    );
+
     assert.equal(await p.locator("#photos input:checked").count(), 108);
     await p.click("#selectNone");
     assert.equal(await p.locator("#makeGrid").isDisabled(), true);
@@ -31,19 +123,6 @@ const fs = require("node:fs"),
     await p.click("#suggest");
     await p.click("#makeGrid");
     assert.equal(await p.evaluate(() => slots.length), 108);
-    await p.evaluate(() => {
-      location.hash = "studio";
-      demo();
-    });
-    assert.equal(await p.evaluate(() => slots.length), 108);
-    const samples = await p.evaluate(() =>
-      pool.map((p) => p.thumb.toDataURL().split(",")[1]),
-    );
-    const photos = samples.map((s, i) => {
-      const f = path.join(dir, "样片 " + i + ".png");
-      fs.writeFileSync(f, Buffer.from(s, "base64"));
-      return f;
-    });
     await p.context().setOffline(true);
     assert.deepEqual(
       await p.evaluate(() => [geometry(108, 3600)[0], geometry(108, 3600)[11]]),
@@ -258,10 +337,7 @@ const fs = require("node:fs"),
       await p.waitForFunction(() => !busy);
       await p.click("#makeGrid");
       await p.waitForFunction(() => !busy);
-      assert.equal(
-        await p.evaluate(() => (example ? 0 : new Set(slots).size)),
-        expected,
-      );
+      assert.equal(await p.evaluate(() => new Set(slots).size), expected);
     }
     await p.locator("#grid").click({ position: { x: 15, y: 15 } });
     await p.click("#pin");

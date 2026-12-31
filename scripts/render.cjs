@@ -64,7 +64,7 @@ async function main() {
     await page.waitForFunction(() => !busy, null, { timeout: 0 });
     const result = await page.evaluate(
       ({ keys, plan }) => {
-        if (example || (!slots.length && !plan.slots))
+        if (!pool.length || (!slots.length && !plan.slots))
           throw Error($("status").textContent);
         if (pool.length !== keys.length)
           throw Error(
