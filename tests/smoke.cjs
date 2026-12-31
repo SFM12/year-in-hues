@@ -415,9 +415,23 @@ const fs = require("node:fs"),
     await p.waitForFunction(() => !busy);
     assert.equal(await p.evaluate(() => slots[0].key), first);
     await p.selectOption("#size", "900");
+    assert.ok(await p.isHidden("#thanks"));
     const dl = p.waitForEvent("download");
     await p.click("#save");
     const d = await dl;
+    await p.waitForSelector("#thanks a");
+    for (const id of ["nav .gh", "#thanks a"]) {
+      assert.equal(
+        await p.getAttribute(id, "href"),
+        "https://github.com/SFM12/year-in-hues",
+      );
+      assert.equal(await p.getAttribute(id, "target"), "_blank");
+    }
+    const quick = p.waitForEvent("download");
+    await p.click("#quickSave");
+    await quick;
+    assert.ok(await p.isVisible(".quick + #thanks"));
+    assert.equal(await p.locator("#thanks").count(), 1);
     const data = fs.readFileSync(await d.path());
     assert.equal(data.readUInt16LE(data.length - 12), 9);
     let pos = 0;
